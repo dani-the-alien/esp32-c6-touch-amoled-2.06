@@ -1,0 +1,26 @@
+# Credentials, generated locally by tools/make-wifi-config.sh. Never commit.
+board/wifi_config.py
+board/webrepl_cfg.py
+board/secrets.py
+.env
+*.key
+
+# Flash dumps. tools/flash.sh writes a full 16 MB image here before every erase; it contains the
+# vendor's factory firmware, and once the board holds wifi_config.py it contains your WiFi
+# password too.
+backups/
+
+# Build output and flash images.
+*.bin
+firmware/SHA256SUMS*
+build-*/
+__pycache__/
+*.pyc
+
+# Vendor documents (schematics etc.) - link to them, don't redistribute.
+docs/
+*.pdf
+
+# Local tool virtualenv.
+tools/venv/
+.venv/

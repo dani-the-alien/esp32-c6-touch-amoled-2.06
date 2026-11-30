@@ -1,0 +1,76 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    # The release step needs write access; the rest of the job does not.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    # Pinned to the ESP-IDF version MicroPython v1.29.0 recommends. esp_lcd_sh8601 3.x would
+    # need IDF >= 5.5.4, which is why mpy/build.sh pins that component to ~2.0.1 instead.
+    container: espressif/idf:v5.5.2
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out MicroPython
+        run: |
+          git clone --depth 1 -b v1.29.0 https://github.com/micropython/micropython.git "$HOME/micropython"
+
+      - name: Build firmware
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          IDF_DIR=/opt/esp/idf MPY_DIR="$HOME/micropython" ./mpy/build.sh
+
+      - name: Record what was built
+        shell: bash
+        run: |
+          ls -l firmware/*.bin
+          sha256sum firmware/*.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: micropython-amoled-esp32c6
+          path: |
+            firmware/*.bin
+            firmware/SHA256SUMS.amoled
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            firmware/*.bin
+            firmware/SHA256SUMS.amoled
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compile-check the Python
+        run: |
+          # The board/ modules import MicroPython-only names, so they can only be syntax-checked
+          # here, not imported.
+          python -m compileall -q board tools
+
+      - name: Shellcheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck tools/*.sh mpy/build.sh

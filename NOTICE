@@ -1,0 +1,16 @@
+esp32-c6-touch-amoled-2.06
+Copyright (c) 2026 dani-the-alien
+
+This product includes software derived from the Waveshare ESP32-C6-Touch-AMOLED-2.06
+board support package:
+
+    https://github.com/waveshareteam/ESP32-C6-Touch-AMOLED-2.06
+    Copyright (c) Waveshare
+    Licensed under the Apache License, Version 2.0
+
+Specifically, the CO5300 panel initialisation command table (`amoled_init_cmds`) and the
+22-pixel column offset in `mpy/amoled/amoled.c` are derived from that package's
+`esp32_c6_touch_amoled_2_06.c`, with modifications. A copy of the Apache License,
+Version 2.0 is included at LICENSES/Apache-2.0.txt.
+
+Everything else in this repository is MIT licensed; see LICENSE.

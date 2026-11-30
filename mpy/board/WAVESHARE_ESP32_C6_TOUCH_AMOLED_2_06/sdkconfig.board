@@ -1,0 +1,5 @@
+# 16 MB of flash. MicroPython's default partition table stops at 0x200000 and main.c registers a
+# "vfs" partition over whatever is left, so this alone yields a ~14 MB filesystem with no custom
+# partition table.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=n
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y

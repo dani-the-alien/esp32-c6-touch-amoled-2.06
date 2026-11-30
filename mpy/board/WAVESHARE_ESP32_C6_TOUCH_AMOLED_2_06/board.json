@@ -1,0 +1,22 @@
+{
+    "deploy": [
+        "../deploy.md"
+    ],
+    "deploy_options": {
+        "flash_offset": "0"
+    },
+    "docs": "",
+    "features": [
+        "BLE",
+        "WiFi",
+        "External Flash",
+        "IEEE 802.15.4",
+        "Battery Charging"
+    ],
+    "images": [],
+    "mcu": "esp32c6",
+    "product": "Waveshare ESP32-C6-Touch-AMOLED-2.06",
+    "thumbnail": "",
+    "url": "https://www.waveshare.com/esp32-c6-touch-amoled-2.06.htm",
+    "vendor": "Waveshare"
+}
