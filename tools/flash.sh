@@ -56,7 +56,7 @@ cmd_backup() {
   local port; port=$(find_port)
   local mac stamp out
   # esptool prints BASE MAC twice (header and MAC section); take one.
-  mac=$("$ESPTOOL" --port "$port" read-mac 2>/dev/null | awk '/BASE MAC/{print $3; exit}' | tr -d ':' | tr 'A-Z' 'a-z')
+  mac=$("$ESPTOOL" --port "$port" read-mac 2>/dev/null | awk '/BASE MAC/{print $3; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
   [[ -n "$mac" ]] || mac=unknown
   stamp=$(date +%Y%m%d-%H%M%S)
   out="$ROOT/backups/watch-${mac}-${stamp}-16MB.bin"
@@ -79,10 +79,11 @@ cmd_restore() {
 }
 
 cmd_micropython() {
-  local img
-  img=$(ls "$ROOT"/firmware/ESP32_GENERIC_C6-*.bin 2>/dev/null | tail -1) \
-    || die "no MicroPython image in firmware/"
-  [[ -n "$img" ]] || die "no MicroPython image in firmware/"
+  # A glob array rather than `ls | tail`: the pipeline's exit status is tail's, so a `|| die`
+  # after it could never fire, and it mishandles awkward filenames.
+  local imgs=("$ROOT"/firmware/ESP32_GENERIC_C6-*.bin)
+  local img="${imgs[-1]}"
+  [[ -f "$img" ]] || die "no MicroPython image in firmware/"
   echo "about to replace everything on the board with $(basename "$img")."
   echo "the stock image carries a speech model and two apps that Waveshare does not publish"
   echo "as a single blob — a backup is taken first, keep it."
