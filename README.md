@@ -39,9 +39,26 @@ heap after boot is about **283 KB** with WiFi and WebREPL running. You draw into
 **even-aligned** in x, y, w and h — the panel only accepts windows that start even and end odd,
 and silently rounding would shift your pixels, so odd values raise.
 
-**2. The screen is a rounded rectangle**, radius ~115 px. Corner pixels are addressable but
+**2. The screen is a rounded rectangle**, radius **~113 px**. Corner pixels are addressable but
 invisible. Keep anything that must be readable **48 px inboard of every edge** — a
-guaranteed-visible area of **314 × 406**. Full width is only safe for y between 115 and 387.
+guaranteed-visible area of **314 × 406**. Full width is only safe for y between 113 and 388.
+
+This bites in a way that doesn't look like geometry: a full-width bar at y=0 renders every pixel
+correctly, but its ends aren't on the glass, so a label reads as `fAP HERE TO CLEAR` and you go
+hunting for a font bug. [`board/ui.py`](board/ui.py) is an opt-in wrapper that checks element
+boxes and tells you instead:
+
+```python
+import ui
+ui.policy("raise")                      # off | warn | raise, default warn
+b = ui.Band(d, y=160, rows=64)
+b.text("hello", 56, 8, ui.WHITE).blit()
+# ui: text 'hello' at (56,14) 40x8 is off the glass; visible x on row 14 is 59..350
+```
+
+It is deliberately **not** enforced in the display driver: a full-screen fill legitimately covers
+the corners, and a blit is the wrong granularity anyway — text is drawn into a full-width band,
+so checking the blit flags the band while missing the label.
 
 ## Quick start
 
@@ -115,7 +132,8 @@ internal fill band come from the IDF heap instead.
 | Display | **working** — `amoled`, compiled into the firmware |
 | Power / battery / charging | **working** — [`board/axp2101.py`](board/axp2101.py), pure Python |
 | WiFi + WebREPL | **working** — [`board/wifinet.py`](board/wifinet.py) |
-| Touch (FT3168) | not written yet — note it needs a GPIO10 reset pulse before it appears on I²C |
+| Touch (FT3168) | **working** — [`board/ft3168.py`](board/ft3168.py), pure Python |
+| Panel geometry + calibration | **working** — [`board/panel.py`](board/panel.py), [`board/calibrate.py`](board/calibrate.py), stored in NVS |
 | IMU (QMI8658) | not written yet |
 | RTC (PCF85063) | not written yet |
 | Audio (ES8311 / I²S) | not written yet |
@@ -129,6 +147,55 @@ an AXP2101 interrupt, so `axp2101.py` is the only way to see it.
 import axp2101
 axp2101.connect().report()
 ```
+
+## Touch
+
+```python
+import ft3168
+t = ft3168.connect()
+t.read()        # (x, y) or None -- already in display coordinates, no transform needed
+t.touches()     # all contacts: (x, y, event, point_id)
+t.settled()     # a position only after it holds still (see below)
+```
+
+Three hardware behaviours the driver handles, none of them documented by the vendor:
+
+- **It is not on the I²C bus after power-up.** A fresh scan finds five devices; 0x38 appears only
+  after pulsing its reset line (GPIO10). `Touch()` does this in its constructor.
+- **It stops acknowledging for ~6 ms every ~13.7 s, forever** — 7 failures in 22,802 polls. Not
+  sleep; polling doesn't prevent it and the `AUTO_CLB` register is read-only here. Espressif's
+  own driver just loses that sample; this one retries (8,386 polls, zero unrecovered errors).
+- **It is effectively single-touch.** Two fingers 20 mm apart are both sensed, but it reports one
+  point and alternates between them. **There is no pinch gesture on this hardware.** `settled()`
+  requires consecutive agreeing samples to reject the ping-pong.
+
+## Calibrating your own panel
+
+The built-in geometry was measured on one unit. To measure yours:
+
+```python
+import calibrate
+calibrate.interactive()
+```
+
+Red marks everywhere the model says is *not* glass — so **if the model is right you see no red at
+all**, and absence is far easier to judge than "which ring closes first". A green line marks the
+boundary.
+
+| Gesture | Effect |
+|---|---|
+| half swipe, centre ↔ one edge | moves that edge (away = expand) |
+| full swipe across | moves both edges on that axis |
+| diagonal swipe | corner radius |
+| hold centre 2 s | save — a ring draws round your finger and closing it is the save |
+
+Tune until the red is gone and the green line sits on the glass edge, then hold to save. The
+result goes to **NVS**, not the filesystem, so it survives `erase-flash` and firmware
+updates — which is exactly when a filesystem copy would be lost. `panel.py` loads it on import,
+so a calibrated board simply is calibrated.
+
+`calibrate.rings()`, `outline()`, `safe_area()` and `touch_alignment()` are non-interactive
+checks for the same geometry.
 
 ## Working without a cable
 
